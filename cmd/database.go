@@ -94,17 +94,9 @@ var databaseInstallCmd = &cobra.Command{
 			return err
 		}
 
-		ui.Success(fmt.Sprintf("%s %s is ready and running", engine.String(), release.Version))
-		ui.Label("Host", "127.0.0.1")
-		ui.Label("Port", fmt.Sprint(instance.Port))
-		ui.Label("Database", instance.Name)
-		ui.Label("User", instance.User)
-		if password == "" {
-			ui.Warn("The database account was created without a password; use it only for local development.")
-		} else {
-			ui.Info("The password is not stored in the GACOR configuration. Save the newly created password.")
-		}
+		ui.DatabaseSummary(engine.String(), release.Version, "127.0.0.1", instance.Port, instance.Name, instance.User, password)
 		return nil
+		
 	},
 }
 

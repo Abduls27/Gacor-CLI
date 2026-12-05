@@ -81,7 +81,7 @@ func (postgreSQLDriver) Start(instance Instance) error {
 	logFile := filepath.Join(dataDir, "server.log")
 	cmd := exec.Command(pgCtl, "start", "-D", dataDir, "-l", logFile,
 		"-o", fmt.Sprintf("-p %d -h 127.0.0.1", instance.Port), "-w")
-	output, err := cmd.CombinedOutput()
+	output, err := runPostgreSQLCommand(cmd)
 	if err != nil && !strings.Contains(strings.ToLower(string(output)), "already running") {
 		return fmt.Errorf("failed to start PostgreSQL: %w: %s", err, strings.TrimSpace(string(output)))
 	}
@@ -92,6 +92,28 @@ func (postgreSQLDriver) Start(instance Instance) error {
 		return err
 	}
 	return nil
+}
+
+func runPostgreSQLCommand(cmd *exec.Cmd) ([]byte, error) {
+	outputFile, err := os.CreateTemp("", "gacor-postgresql-command-*.log")
+	if err != nil {
+		return nil, fmt.Errorf("failed to create PostgreSQL command output file: %w", err)
+	}
+	defer os.Remove(outputFile.Name())
+	defer outputFile.Close()
+
+	cmd.Stdout = outputFile
+	cmd.Stderr = outputFile
+	runErr := cmd.Run()
+
+	if _, err := outputFile.Seek(0, 0); err != nil {
+		return nil, fmt.Errorf("failed to read PostgreSQL command output: %w", err)
+	}
+	output, err := io.ReadAll(outputFile)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read PostgreSQL command output: %w", err)
+	}
+	return output, runErr
 }
 
 func (postgreSQLDriver) Stop(instance Instance, _ string) error {
@@ -191,12 +213,14 @@ func initializePostgreSQL(ctx context.Context, installDir, dataDir, password str
 		"--auth-local=" + authHost,
 		"--encoding=UTF8",
 	}
+
+	var passwordPath string
 	if password != "" {
 		passwordFile, err := os.CreateTemp(config.BaseDir(), "gacor-pg-password-*")
 		if err != nil {
 			return err
 		}
-		passwordPath := passwordFile.Name()
+		passwordPath = passwordFile.Name()
 		defer os.Remove(passwordPath)
 		if err := passwordFile.Chmod(0600); err != nil {
 			passwordFile.Close()
@@ -211,10 +235,32 @@ func initializePostgreSQL(ctx context.Context, installDir, dataDir, password str
 		}
 		args = append(args, "--pwfile="+passwordPath)
 	}
+
 	cmd := exec.CommandContext(ctx, initdb, args...)
-	output, err := cmd.CombinedOutput()
+
+	var outputBuf strings.Builder
+	stdout, err := cmd.StdoutPipe()
 	if err != nil {
-		return fmt.Errorf("failed to initialize PostgreSQL: %w: %s", err, strings.TrimSpace(string(output)))
+		return err
+	}
+	cmd.Stderr = cmd.Stdout // redirect stderr ke pipe yang sama
+
+	if err := cmd.Start(); err != nil {
+		return fmt.Errorf("failed to start initdb: %w", err)
+	}
+
+	// Drain output secara streaming, jangan nunggu proses exit dulu buat baca
+	done := make(chan error, 1)
+	go func() {
+		_, copyErr := io.Copy(&outputBuf, stdout)
+		done <- copyErr
+	}()
+
+	waitErr := cmd.Wait()
+	<-done // pastikan goroutine selesai drain sebelum lanjut
+
+	if waitErr != nil {
+		return fmt.Errorf("failed to initialize PostgreSQL: %w: %s", waitErr, strings.TrimSpace(outputBuf.String()))
 	}
 	return nil
 }
@@ -232,13 +278,33 @@ func configureAndStartPostgres(ctx context.Context, installDir, dataDir string, 
 		"-o", fmt.Sprintf("-p %d -h 127.0.0.1", instance.Port),
 		"-w",
 	)
-	output, err := start.CombinedOutput()
+
+	var startOutput strings.Builder
+	stdout, err := start.StdoutPipe()
 	if err != nil {
+		return err
+	}
+	start.Stderr = start.Stdout
+
+	if err := start.Start(); err != nil {
+		return fmt.Errorf("failed to start PostgreSQL: %w", err)
+	}
+
+	done := make(chan error, 1)
+	go func() {
+		_, copyErr := io.Copy(&startOutput, stdout)
+		done <- copyErr
+	}()
+
+	waitErr := start.Wait()
+	<-done
+
+	if waitErr != nil {
 		if stopErr := stopPostgresServer(pgCtl, dataDir); stopErr != nil {
 			return fmt.Errorf("failed to start PostgreSQL: %w: %s; failed to stop instance: %v",
-				err, strings.TrimSpace(string(output)), stopErr)
+				waitErr, strings.TrimSpace(startOutput.String()), stopErr)
 		}
-		return fmt.Errorf("failed to start PostgreSQL: %w: %s", err, strings.TrimSpace(string(output)))
+		return fmt.Errorf("failed to start PostgreSQL: %w: %s", waitErr, strings.TrimSpace(startOutput.String()))
 	}
 	notify("start")
 	if err := waitForPort(ctx, instance.Port); err != nil {
@@ -274,7 +340,7 @@ func configureAndStartPostgres(ctx context.Context, installDir, dataDir string, 
 	)
 	cmd.Env = environmentWith("PGPASSWORD", password)
 	cmd.Stdin = strings.NewReader(sql)
-	output, err = cmd.CombinedOutput()
+	output, err := cmd.CombinedOutput()
 	if err != nil {
 		details := strings.ReplaceAll(strings.TrimSpace(string(output)), password, "[redacted]")
 		if stopErr := stopPostgresServer(pgCtl, dataDir); stopErr != nil {

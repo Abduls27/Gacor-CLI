@@ -55,7 +55,7 @@ var (
 		Foreground(lipgloss.Color("243"))
 )
 
-const version = "v1.2.0"
+const version = "v1.2.1"
 const welcome = "Welcome to Gacor CLI"
 const description = "Manage PHP, Nginx, and databases from your terminal"
 
@@ -203,4 +203,48 @@ func StepTimed(msg string) {
 func StepDetail(msg string) {
 	indent := strings.Repeat(" ", 22+3) // Align with the timestamp width, icon, and spacing.
 	fmt.Println(indent + muted.Render(msg))
+}
+
+
+// DatabaseSummary displays a styled result card after a database is installed and running.
+func DatabaseSummary(engine, version, host string, port int, dbName, user, password string) {
+	header := lipgloss.JoinVertical(
+		lipgloss.Center,
+		logo(),
+		muted.Render(ver()),
+	)
+
+	title := green.Render("✓ ") + bold.Render(engine+" "+version+" is ready and running")
+
+	rows := []string{
+		title,
+		"",
+		muted.Render("Host     ") + bold.Render(host),
+		muted.Render("Port     ") + bold.Render(fmt.Sprint(port)),
+		muted.Render("Database ") + bold.Render(dbName),
+		muted.Render("User     ") + bold.Render(user),
+	}
+
+	if password == "" {
+		rows = append(rows, "", yellow.Render("! No password set — use for local development only"))
+	} else {
+		rows = append(rows, "", cyan.Render("→ Password is not stored. Save it somewhere safe."))
+	}
+
+	body := strings.Join(rows, "\n")
+	panelView := panel.Render(body)
+
+	content := lipgloss.JoinVertical(
+		lipgloss.Center,
+		header,
+		"",
+		panelView,
+	)
+
+	fmt.Println(content)
+	fmt.Println()
+}
+
+func ver() string {
+	return version
 }

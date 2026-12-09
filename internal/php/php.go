@@ -109,7 +109,12 @@ func ConfigurePHPIni(version string, cfg *config.Config) error {
 		content = strings.Replace(content, old, new, 1)
 	}
 
-	// Additional Herd-style settings for upload size, memory, timezone, and error display.
+	opcacheDll := filepath.Join(phpDir, "ext", "php_opcache.dll")
+	opcacheLine := ""
+	if _, err := os.Stat(opcacheDll); err == nil {
+		opcacheLine = fmt.Sprintf(`zend_extension="%s"`, filepath.ToSlash(opcacheDll))
+	}
+
 	extra := fmt.Sprintf(`
 ; --- gacor defaults ---
 upload_max_filesize = %s
@@ -122,7 +127,7 @@ date.timezone = %s
 display_errors = On
 error_reporting = E_ALL & ~E_DEPRECATED & ~E_STRICT
 
-zend_extension="%s/php_opcache.dll"
+%s
 
 [opcache]
 opcache.enable=1
@@ -137,7 +142,7 @@ opcache.use_cwd=1
 		cfg.PHPUploadMax,
 		cfg.PHPMemoryLimit,
 		cfg.PHPTimezone,
-		extDir,
+		opcacheLine,
 	)
 
 	content += extra

@@ -126,6 +126,9 @@ var phpUseCmd = &cobra.Command{
 		if err := php.SetActive(chosen); err != nil {
 			return fmt.Errorf("failed to activate PHP %s: %w", chosen, err)
 		}
+		if err := cfg.Save(); err != nil {
+			return err
+		}
 
 		if running, _ := process.IsRunning("php"); running {
 			ui.Info("Restarting PHP with the selected version...")

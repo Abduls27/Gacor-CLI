@@ -122,7 +122,7 @@ date.timezone = %s
 display_errors = On
 error_reporting = E_ALL & ~E_DEPRECATED & ~E_STRICT
 
-zend_extension=opcache
+zend_extension="%s/php_opcache.dll"
 
 [opcache]
 opcache.enable=1
@@ -137,6 +137,7 @@ opcache.use_cwd=1
 		cfg.PHPUploadMax,
 		cfg.PHPMemoryLimit,
 		cfg.PHPTimezone,
+		extDir,
 	)
 
 	content += extra

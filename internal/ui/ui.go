@@ -55,7 +55,7 @@ var (
 		Foreground(lipgloss.Color("243"))
 )
 
-const version = "v1.2.1"
+const version = "v1.2.2"
 const welcome = "Welcome to Gacor CLI"
 const description = "Manage PHP, Nginx, and databases from your terminal"
 

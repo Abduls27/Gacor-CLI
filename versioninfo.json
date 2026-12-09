@@ -3,13 +3,13 @@
     "FileVersion": {
       "Major": 1,
       "Minor": 2,
-      "Patch": 1,
+      "Patch": 2,
       "Build": 0
     },
     "ProductVersion": {
       "Major": 1,
       "Minor": 2,
-      "Patch": 1,
+      "Patch": 2,
       "Build": 0
     }
   },
@@ -17,8 +17,8 @@
     "CompanyName": "Abduls27",
     "FileDescription": "Gacor Dev Environment Manager",
     "ProductName": "Gacor-CLI",
-    "ProductVersion": "1.2.1",
-    "FileVersion": "1.2.1",
+    "ProductVersion": "1.2.12",
+    "FileVersion": "1.2.2",
     "LegalCopyright": "© 2026 Abduls27"
 
   },

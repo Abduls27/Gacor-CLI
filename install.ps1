@@ -75,7 +75,7 @@ try {
     exit 1
 }
 
-# 5. PATH
+# 5. PATH: gacor.exe + active PHP junction
 $userPath = [Environment]::GetEnvironmentVariable("PATH", "User")
 $userPathEntries = @($userPath -split ";" | Where-Object { $_ })
 if ($userPathEntries -notcontains $installDir) {
@@ -85,6 +85,49 @@ if ($userPathEntries -notcontains $installDir) {
         $newUserPath = "$userPath;$installDir"
     }
     [Environment]::SetEnvironmentVariable("PATH", $newUserPath, "User")
+}
+
+$phpCurrent = "$installDir\bin\php\current"
+if ($userPathEntries -notcontains $phpCurrent) {
+    $userPath = [Environment]::GetEnvironmentVariable("PATH", "User")
+    [Environment]::SetEnvironmentVariable("PATH", "$userPath;$phpCurrent", "User")
+}
+
+# 5b. Composer
+$composerDir  = "$installDir\bin\composer"
+$composerPath = "$composerDir\composer.phar"
+$composerBat  = "$composerDir\composer.bat"
+
+$existingComposer = Get-Command composer -ErrorAction SilentlyContinue
+if ($existingComposer) {
+    Write-Host "* Composer is already installed, skipping." -ForegroundColor Yellow
+} elseif (Test-Path $composerPath) {
+    Write-Host "* Composer already present in $composerDir, skipping download." -ForegroundColor Yellow
+} else {
+    Write-Host "-> Installing Composer..." -ForegroundColor Cyan
+    New-Item -ItemType Directory -Force -Path $composerDir | Out-Null
+    try {
+        Invoke-WebRequest -Uri "https://getcomposer.org/installer" -OutFile "$composerDir\composer-setup.php"
+    } catch {
+        Write-Host "x Failed to download Composer installer." -ForegroundColor Red
+    }
+
+    $phpForComposer = "$installDir\bin\php\current\php.exe"
+    if (-not (Test-Path $phpForComposer)) {
+        Write-Host "x PHP not found at $phpForComposer - install PHP first (gacor php install), then re-run this installer to finish Composer setup." -ForegroundColor Red
+    } elseif (Test-Path "$composerDir\composer-setup.php") {
+        & $phpForComposer "$composerDir\composer-setup.php" --install-dir="$composerDir" --filename="composer.phar" | Out-Null
+        Remove-Item "$composerDir\composer-setup.php" -Force -ErrorAction SilentlyContinue
+
+        # Wrapper .bat so plain `composer` works without `php composer.phar`
+        Set-Content -Path $composerBat -Value "@echo off`r`n`"$phpForComposer`" `"$composerDir\composer.phar`" %*" -Encoding ASCII
+    }
+}
+
+$userPath = [Environment]::GetEnvironmentVariable("PATH", "User")
+$userPathEntries = @($userPath -split ";" | Where-Object { $_ })
+if ($userPathEntries -notcontains $composerDir) {
+    [Environment]::SetEnvironmentVariable("PATH", "$userPath;$composerDir", "User")
 }
 
 # 6. Write uninstall.ps1 to the install directory
@@ -100,8 +143,11 @@ Write-Host "Uninstalling gacor..." -ForegroundColor Yellow
 
 Get-Process php-cgi, nginx, gacor -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 
+$phpCurrent  = "$installDir\bin\php\current"
+$composerDir = "$installDir\bin\composer"
+
 $userPath = [Environment]::GetEnvironmentVariable("PATH", "User")
-$entries  = @($userPath -split ";" | Where-Object { $_ -and $_ -ne $installDir })
+$entries  = @($userPath -split ";" | Where-Object { $_ -and $_ -ne $installDir -and $_ -ne $phpCurrent -and $_ -ne $composerDir })
 [Environment]::SetEnvironmentVariable("PATH", ($entries -join ";"), "User")
 
 Remove-Item -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\gacor" -Recurse -Force -ErrorAction SilentlyContinue

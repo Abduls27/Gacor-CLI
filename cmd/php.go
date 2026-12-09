@@ -123,9 +123,8 @@ var phpUseCmd = &cobra.Command{
 			cfg.PHPFullVersion = matches[1]
 		}
 		cfg.PHPVersion = chosen
-
-		if err := cfg.Save(); err != nil {
-			return err
+		if err := php.SetActive(chosen); err != nil {
+			return fmt.Errorf("failed to activate PHP %s: %w", chosen, err)
 		}
 
 		if running, _ := process.IsRunning("php"); running {
@@ -199,8 +198,8 @@ var phpUsePrereleaseCmd = &cobra.Command{
 
 		cfg.PHPVersion = chosen
 		cfg.PHPFullVersion = chosen
-		if err := cfg.Save(); err != nil {
-			return err
+		if err := php.SetActive(chosen); err != nil {
+			return fmt.Errorf("failed to activate PHP %s: %w", chosen, err)
 		}
 
 		if running, _ := process.IsRunning("php"); running {
@@ -373,6 +372,9 @@ var phpCheckCmd = &cobra.Command{
 		if wasActive {
 			cfg.PHPVersion = target.latest
 			cfg.PHPFullVersion = target.latest
+			if err := php.SetActive(target.latest); err != nil {
+				return fmt.Errorf("failed to activate PHP %s: %w", target.latest, err)
+			}
 			if err := cfg.Save(); err != nil {
 				return err
 			}
@@ -460,6 +462,9 @@ var phpUpdateCmd = &cobra.Command{
 		if cfg.PHPVersion == target.current {
 			cfg.PHPVersion = target.latest
 			cfg.PHPFullVersion = target.latest
+			if err := php.SetActive(target.latest); err != nil {
+				return fmt.Errorf("failed to activate PHP %s: %w", target.latest, err)
+			}
 			if err := cfg.Save(); err != nil {
 				return err
 			}

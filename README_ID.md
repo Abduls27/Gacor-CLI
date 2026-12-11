@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/banner.png" alt="GACOR" width="100%" />
+  <img src="assets/banner.png" alt="GACOR CLI untuk development Laravel dan PHP di Windows" width="100%" />
 </p>
 
 <p align="center">
@@ -7,12 +7,10 @@
   <a href="README_ID.md">Bahasa Indonesia</a>
 </p>
 
-<h3 align="center">GACOR-CLI</h3>
+<h1 align="center">GACOR CLI: Lingkungan Development Laravel &amp; PHP di Windows</h1>
 
 <p align="center">
-  Manajer lingkungan pengembangan lokal untuk Windows.
-  <br />
-  Kelola PHP, web server, database, dan project langsung dari terminal.
+  CLI Windows untuk development lokal Laravel/PHP: ganti versi PHP, jalankan Nginx, kelola MySQL/MariaDB/PostgreSQL, serta atur domain <code>.test</code>, HTTPS, dan Composer.
 </p>
 
 <p align="center">

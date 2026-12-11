@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/banner.png" alt="GACOR" width="100%" />
+  <img src="assets/banner.png" alt="GACOR CLI for Windows Laravel and PHP development" width="100%" />
 </p>
 
 <p align="center">
@@ -7,12 +7,10 @@
   <a href="README_ID.md">Bahasa Indonesia</a>
 </p>
 
-<h3 align="center">GACOR-CLI</h3>
+<h1 align="center">GACOR CLI: Windows Laravel &amp; PHP Development Environment</h1>
 
 <p align="center">
-  A local development environment manager for Windows.
-  <br />
-  Manage PHP, web servers, databases, and projects directly from your terminal.
+  Windows CLI for Laravel/PHP local development: switch PHP versions, run Nginx, manage MySQL/MariaDB/PostgreSQL, and set up <code>.test</code> domains, HTTPS, and Composer.
 </p>
 
 

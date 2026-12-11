@@ -7,10 +7,10 @@
   <a href="README_ID.md">Bahasa Indonesia</a>
 </p>
 
-<h1 align="center">GACOR CLI: Windows Laravel &amp; PHP Development Environment</h1>
+<h1 align="center">GACOR CLI</h1>
 
 <p align="center">
-  Windows CLI for Laravel/PHP local development: switch PHP versions, run Nginx, manage MySQL/MariaDB/PostgreSQL, and set up <code>.test</code> domains, HTTPS, and Composer.
+  A local development environment manager for Windows, with support for Laravel projects. Switch PHP versions, run Nginx, manage MySQL/MariaDB/PostgreSQL, and set up <code>.test</code> domains, HTTPS, and Composer.
 </p>
 
 

@@ -223,7 +223,7 @@ Password database memang tidak disimpan. Cadangkan `gacor.json`, folder `data`, 
 
 ## Kredit & Binary Pihak Ketiga
 
-GACOR adalah installer dan process manager,  nggak membundel atau memodifikasi binary ini, cuma mengunduhnya dari sumber resmi masing-masing:
+GACOR adalah installer dan process manager, nggak membundel atau memodifikasi binary ini, cuma mengunduhnya dari sumber resmi masing-masing atau rilis proyek:
 
 - [PHP](https://windows.php.net/download/) (PHP License)
 - [Nginx](https://nginx.org/en/download.html) (BSD 2-Clause)
@@ -231,5 +231,6 @@ GACOR adalah installer dan process manager,  nggak membundel atau memodifikasi b
 - [MySQL](https://www.mysql.com/) (GPLv2, by Oracle)
 - [MariaDB](https://mariadb.org/) (GPLv2, by MariaDB Foundation)
 - [PostgreSQL](https://www.postgresql.org/) (PostgreSQL License)
+- [Redis for Windows](https://github.com/redis-windows/redis-windows) (Apache-2.0)
 
 GACOR sendiri hanya mengotomasi proses download, konfigurasi, dan lifecycle management tool-tool di atas untuk kebutuhan local development PHP di Windows. Masing-masing komponen pihak ketiga tetap tunduk pada lisensinya sendiri.

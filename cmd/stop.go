@@ -3,6 +3,7 @@ package cmd
 import (
 	"errors"
 	"fmt"
+	"gacor/internal/cache"
 	"gacor/internal/database"
 	"gacor/internal/process"
 	"gacor/internal/ui"
@@ -29,6 +30,13 @@ var stopCmd = &cobra.Command{
 			ui.Warn(err.Error())
 		} else {
 			ui.StepDetail("Nginx stopped")
+		}
+
+		ui.StepTimed("Stopping Redis...")
+		if err := cache.Stop(); err != nil {
+			ui.Warn(err.Error())
+		} else {
+			ui.StepDetail("Redis stopped")
 		}
 
 		instance, err := configuredDatabase()

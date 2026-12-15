@@ -56,5 +56,6 @@ func init() {
 		secureCmd,
 		configCmd,
 		hostsSyncCmd,
+		cacheCmd,
 	)
 }

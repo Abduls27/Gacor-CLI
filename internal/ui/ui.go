@@ -43,7 +43,7 @@ var (
 )
 
 const asciiArt = `
-  ██████╗  █████╗  ██████╗ ██████╗ ██████╗ 
+  ██████╗  █████╗  ██████╗ ██████╗ ██████╗
  ██╔════╝ ██╔══██╗██╔════╝██╔═══██╗██╔══██╗
  ██║  ███╗███████║██║     ██║   ██║██████╔╝
  ██║   ██║██╔══██║██║     ██║   ██║██╔══██╗
@@ -55,7 +55,7 @@ var (
 		Foreground(lipgloss.Color("243"))
 )
 
-const version = "v1.2.2"
+const version = "v1.3.0"
 const welcome = "Welcome to Gacor CLI"
 const description = "Manage PHP, Nginx, and databases from your terminal"
 
@@ -76,58 +76,6 @@ func Banner() {
 	tipLabel := cyan.Copy().Bold(true).Render("Tip")
 	tipText := muted.Render("Run ") + primary.Render("gacor run") + muted.Render(" to start PHP & Nginx · ") + primary.Render("gacor --help") + muted.Render(" for commands")
 	fmt.Println(" " + dot + " " + tipLabel + " " + tipText)
-	fmt.Println()
-}
-
-func StatusBox(title, content string, running bool) string {
-	borderColor := lipgloss.Color("#FF5F87")
-	if running {
-		borderColor = lipgloss.Color("#00FF87")
-	}
-	style := lipgloss.NewStyle().
-		Border(lipgloss.RoundedBorder()).
-		BorderForeground(borderColor).
-		Padding(0, 2).
-		Width(28)
-
-	header := muted.Render("/" + title + "─")
-	return style.Render(header + "\n" + content)
-}
-
-func PrintStatus(phpVersion, nginxVersion string, phpRunning, nginxRunning bool, phpPid, nginxPid int) {
-	// PHP box
-	phpStatus := ""
-	if phpRunning {
-		phpStatus = green.Render("● RUNNING") + muted.Render(fmt.Sprintf("  PID: %d", phpPid))
-	} else {
-		phpStatus = red.Render("● STOPPED")
-	}
-	phpContent := bold.Render("PHP "+phpVersion) + "\n" + phpStatus
-	phpBox := StatusBox("PHP", phpContent, phpRunning)
-
-	// Nginx box
-	nginxStatus := ""
-	if nginxRunning {
-		nginxStatus = green.Render("● RUNNING") + muted.Render(fmt.Sprintf("  PID: %d", nginxPid))
-	} else {
-		nginxStatus = red.Render("● STOPPED")
-	}
-	nginxContent := bold.Render("Nginx "+nginxVersion) + "\n" + nginxStatus
-	nginxBox := StatusBox("Nginx", nginxContent, nginxRunning)
-
-	fmt.Println(lipgloss.JoinHorizontal(lipgloss.Top, phpBox, "  ", nginxBox))
-	fmt.Println()
-}
-
-func PrintDatabaseStatus(name, version string, port int, running bool) {
-	status := red.Render("● STOPPED")
-	if running {
-		status = green.Render("● RUNNING")
-	}
-	content := bold.Render(name+" "+version) + "\n" +
-		status + "\n" +
-		muted.Render(fmt.Sprintf("127.0.0.1:%d", port))
-	fmt.Println(StatusBox("Database", content, running))
 	fmt.Println()
 }
 
@@ -204,7 +152,6 @@ func StepDetail(msg string) {
 	indent := strings.Repeat(" ", 22+3) // Align with the timestamp width, icon, and spacing.
 	fmt.Println(indent + muted.Render(msg))
 }
-
 
 // DatabaseSummary displays a styled result card after a database is installed and running.
 func DatabaseSummary(engine, version, host string, port int, dbName, user, password string) {

@@ -20,6 +20,9 @@ type Config struct {
 	PHPUploadMax    string   `json:"php_upload_max"`
 	PHPMemoryLimit  string   `json:"php_memory_limit"`
 	PHPTimezone     string   `json:"php_timezone"`
+	CacheEngine     string   `json:"cache_engine"`
+	CacheVersion    string   `json:"cache_version"`
+	CachePort       int      `json:"cache_port"`
 }
 
 func BaseDir() string {
@@ -57,6 +60,10 @@ func DatabaseDir() string {
 	return filepath.Join(BinDir(), "database")
 }
 
+func CacheDir() string {
+	return filepath.Join(BinDir(), "cache")
+}
+
 func ConfigPath() string {
 	return filepath.Join(BaseDir(), "gacor.json")
 }
@@ -80,7 +87,7 @@ func Load() (*Config, error) {
 }
 
 func EnsureDirs() error {
-	for _, dir := range []string{BinDir(), PHPDir(), NginxDir()} {
+	for _, dir := range []string{BinDir(), PHPDir(), NginxDir(), CacheDir()} {
 		if err := os.MkdirAll(dir, 0755); err != nil {
 			return err
 		}

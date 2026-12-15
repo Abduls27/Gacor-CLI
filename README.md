@@ -224,7 +224,7 @@ Database passwords are intentionally not saved. Back up `gacor.json`, the `data`
 
 ## Credits & Third-Party Binaries
 
-GACOR is an installer and process manager, it doesn't bundle or modify these binaries, just downloads them from their official sources:
+GACOR is an installer and process manager, it doesn't bundle or modify these binaries, just downloads them from their official sources or project releases:
 
 - [PHP](https://windows.php.net/download/) (PHP License)
 - [Nginx](https://nginx.org/en/download.html) (BSD 2-Clause)
@@ -232,5 +232,6 @@ GACOR is an installer and process manager, it doesn't bundle or modify these bin
 - [MySQL](https://www.mysql.com/) (GPLv2, by Oracle)
 - [MariaDB](https://mariadb.org/) (GPLv2, by MariaDB Foundation)
 - [PostgreSQL](https://www.postgresql.org/) (PostgreSQL License)
+- [Redis for Windows](https://github.com/redis-windows/redis-windows) (Apache-2.0)
 
 GACOR itself only automates the download, configuration, and lifecycle management of these tools for local PHP development on Windows. Each third-party component remains subject to its own license.

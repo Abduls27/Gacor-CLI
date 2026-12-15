@@ -100,6 +100,15 @@ var runCmd = &cobra.Command{
 			ui.StepTimed("Hosts file is up to date")
 		}
 
+		// Start Cache
+		if cfg.CacheVersion != "" {
+			ui.StepTimed(fmt.Sprintf("Starting Redis %s...", cfg.CacheVersion))
+			if err := startCacheService(cfg); err != nil {
+				return err
+			}
+			ui.StepDetail(fmt.Sprintf("Running on port %d", cfg.CachePort))
+		}
+
 		// 4. Start PHP-FPM
 		ui.StepTimed(fmt.Sprintf("Starting PHP %s...", cfg.PHPVersion))
 		if err := startPHPService(cfg); err != nil {

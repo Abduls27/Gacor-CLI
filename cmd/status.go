@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"errors"
+	"gacor/internal/cache"
 	"gacor/internal/config"
 	"gacor/internal/database"
 	"gacor/internal/process"
@@ -13,7 +14,7 @@ import (
 
 var statusCmd = &cobra.Command{
 	Use:   "status",
-	Short: "Show PHP, Nginx, and database status",
+	Short: "Show PHP, Nginx, Redis, and database status",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		cfg, err := config.Load()
 		if err != nil {
@@ -22,10 +23,18 @@ var statusCmd = &cobra.Command{
 
 		phpRunning, phpPid := process.IsRunning("php")
 		nginxRunning, nginxPid := process.IsRunning("nginx")
+		cacheRunning, cachePid := cache.IsRunning()
 
 		services := []ui.ServiceStatus{
 			{Label: "PHP", Version: cfg.PHPVersion, Running: phpRunning, PID: phpPid},
 			{Label: "Nginx", Version: cfg.NginxVersion, Running: nginxRunning, PID: nginxPid},
+			{
+				Label:   "Redis",
+				Version: cfg.CacheVersion,
+				Running: cacheRunning,
+				PID:     cachePid,
+				Detail:  "127.0.0.1:" + itoa(cfg.CachePort),
+			},
 		}
 
 		if db, dbErr := configuredDatabase(); dbErr == nil {

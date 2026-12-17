@@ -23,17 +23,19 @@ var elevated bool
 
 var runCmd = &cobra.Command{
 	Use:   "run",
-	Short: "Start PHP, Nginx, and the selected database in the background",
+	Short: "Start the services selected by the active profile",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		fmt.Println()
 
 		ui.StepTimed("Welcome to Gacor - starting your Dev Environment")
-		ui.StepTimed("Spinning up PHP, Nginx, and database...")
 
 		cfg, err := config.Load()
 		if err != nil {
 			return err
 		}
+		profile := cfg.EffectiveProfile()
+		ui.StepTimed(fmt.Sprintf("Using profile %d: %s", profile, config.ProfileLabel(profile)))
+		ui.StepTimed(fmt.Sprintf("Spinning up %s...", config.ProfileSummary(profile)))
 
 		if cfg.PHPVersion == "" {
 			return errors.New("PHP version has not been selected. Run: gacor php use")
@@ -42,16 +44,20 @@ var runCmd = &cobra.Command{
 			return errors.New("Nginx version has not been selected. Run: gacor nginx use")
 		}
 
-		if db, dbErr := configuredDatabase(); dbErr == nil {
-			if !database.IsRunning(db) {
-				ui.StepTimed(fmt.Sprintf("Starting %s %s...", db.Engine.String(), db.Version))
-				if err := database.Start(db); err != nil {
-					return err
+		if profile >= config.ProfileDatabase {
+			if db, dbErr := configuredDatabase(); dbErr == nil {
+				if !database.IsRunning(db) {
+					ui.StepTimed(fmt.Sprintf("Starting %s %s...", db.Engine.String(), db.Version))
+					if err := database.Start(db); err != nil {
+						return err
+					}
+					ui.StepDetail(fmt.Sprintf("Running on port %d", db.Port))
 				}
-				ui.StepDetail(fmt.Sprintf("Running on port %d", db.Port))
+			} else if !errors.Is(dbErr, errNoDatabaseConfigured) {
+				return dbErr
+			} else {
+				ui.Warn("No database configured; skipping database. Run: gacor database install")
 			}
-		} else if !errors.Is(dbErr, errNoDatabaseConfigured) {
-			return dbErr
 		}
 
 		// 1. Detect projects
@@ -101,12 +107,16 @@ var runCmd = &cobra.Command{
 		}
 
 		// Start Cache
-		if cfg.CacheVersion != "" {
-			ui.StepTimed(fmt.Sprintf("Starting Redis %s...", cfg.CacheVersion))
-			if err := startCacheService(cfg); err != nil {
-				return err
+		if profile >= config.ProfileDatabaseCache {
+			if cfg.CacheVersion == "" {
+				ui.Warn("No cache configured; skipping cache. Run: gacor cache use")
+			} else {
+				ui.StepTimed(fmt.Sprintf("Starting Redis %s...", cfg.CacheVersion))
+				if err := startCacheService(cfg); err != nil {
+					return err
+				}
+				ui.StepDetail(fmt.Sprintf("Running on port %d", cfg.CachePort))
 			}
-			ui.StepDetail(fmt.Sprintf("Running on port %d", cfg.CachePort))
 		}
 
 		// 4. Start PHP-FPM

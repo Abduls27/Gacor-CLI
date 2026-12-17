@@ -35,7 +35,7 @@ Untuk project Laravel/PHP yang membutuhkan HTTPS, jalankan `gacor secure` setela
 
 ## Cara Kerja
 
-GACOR mengunduh dan mengelola PHP, Nginx, serta satu server database opsional yang dipilih; GACOR tidak menginstal Laravel atau mengelola dependency project. Versi PHP dan Nginx harus dipilih sebelum menjalankan `gacor run`. Database bersifat opsional, dan GACOR mengelola satu engine/versi database terpilih pada satu waktu; server tersebut dapat berisi beberapa database.
+GACOR mengunduh dan mengelola PHP, Nginx, serta server database opsional yang dipilih; GACOR tidak menginstal Laravel atau mengelola dependency project. Versi PHP dan Nginx harus dipilih sebelum menjalankan `gacor run`. Kamu bisa memasang beberapa engine/versi database (misalnya MySQL dan PostgreSQL) lalu memilih database aktif dengan `gacor database use`; `gacor run` hanya memakai database aktif, dan tiap server database dapat berisi beberapa database. `gacor run` mengikuti profile aktif (1: PHP + Nginx, 2: PHP + Nginx + database, 3: PHP + Nginx + database + cache Redis). Default profile adalah 1, atau 2/3 jika database/cache sudah ada di `gacor.json`; saat pertama kali memasang database atau cache, GACOR menanyakan apakah ingin mengganti default profile.
 
 Tambahkan **folder induk** yang berisi project Laravel dengan `gacor project add`. Pendeteksian hanya memeriksa folder anak langsung dari folder induk dan mengenali project melalui file `artisan`; pencarian tidak rekursif dan project Laravel yang berada langsung di folder induk tidak akan terdeteksi. Setiap project yang terdeteksi dilayani dari folder `public` dengan domain `<nama-folder>.test`.
 
@@ -128,18 +128,19 @@ GACOR CLI dirancang untuk developer yang ingin mengelola lingkungan pengembangan
 ### PHP
 
 ```bash
-gacor php list             # lihat versi PHP stabil yang tersedia
 gacor php install          # pilih versi stabil untuk diunduh
 gacor php install 8.3.12   # unduh versi stabil tertentu
 gacor php use              # pilih dan aktifkan versi PHP
 gacor php use-pre          # unduh dan aktifkan versi pre-release PHP
 gacor php check            # periksa versi terinstal dan pilih satu versi untuk diperbarui
-gacor php update           # perbarui satu lini major.minor ke versi terbarunya
+gacor php remove           # pilih versi PHP terinstal lalu hapus
 ```
+
+`gacor php remove` menghapus file instalasi versi terpilih. Jika versi aktif yang dihapus, PHP dihentikan, link `current` dan field PHP aktif di `gacor.json` dibersihkan; pilih pengganti dengan `gacor php use` setelahnya.
 
 `gacor php use-pre` menampilkan pilihan build pre-release dari PHP QA (misalnya RC, dev, alpha, atau beta), kemudian mengunduh dan langsung mengaktifkan versi yang dipilih.
 
-Setiap perintah hanya memperbarui maksimal satu lini major.minor per pemanggilan. `check` menghapus versi lama setelah update berhasil; `update` mempertahankan versi lama tetap terinstal. PHP yang sedang berjalan harus dihentikan sebelum versi aktifnya diperbarui dengan `check`.
+`check` memperbarui maksimal satu lini major.minor terinstal per pemanggilan dan menghapus versi lama setelah update berhasil. PHP yang sedang berjalan harus dihentikan sebelum versi aktifnya diperbarui dengan `check`.
 
 Build ini bersifat eksperimental dan mungkin tidak stabil.
 
@@ -148,33 +149,51 @@ Perintah `install` hanya mengunduh versi stabil. Gunakan `use-pre` untuk memasan
 ### Nginx
 
 ```bash
-gacor nginx list           # lihat versi yang tersedia
 gacor nginx install        # pilih versi untuk diunduh
 gacor nginx install 1.26.3 # unduh versi tertentu
 gacor nginx use            # pilih, unduh jika perlu, dan aktifkan versi Nginx
 gacor nginx check          # periksa dan perbarui ke versi terbaru
+gacor nginx remove         # pilih versi Nginx terinstal lalu hapus
 ```
+
+`gacor nginx remove` menghapus folder instalasi versi terpilih. Jika versi aktif yang dihapus, Nginx dihentikan bila perlu dan `nginx_version` di `gacor.json` dibersihkan.
 
 ### Database
 
 ```bash
 gacor database install      # pilih engine dan versi, lalu inisialisasi server
-gacor database start        # jalankan server database terpilih
-gacor database status       # lihat status, host, port, dan database awal
-gacor database stop         # hentikan server database terpilih
+gacor database use          # pilih database terpasang yang aktif untuk gacor run
+gacor database start        # jalankan server database aktif
+gacor database status       # lihat status server aktif, host, port, dan database awal
+gacor database stop         # hentikan server database aktif
 gacor database show         # buka menu untuk melihat, membuat, atau menghapus database
 gacor database show toko    # buat database bernama "toko"
+gacor database remove       # hapus engine database terpasang beserta datanya
 ```
 
 Alias `gacor db` juga dapat digunakan sebagai pengganti `gacor database`.
 
-Saat instalasi, GACOR meminta nama database awal, username, dan password. Server database hanya bind ke `127.0.0.1`. Engine, versi, nama database, username, dan port terpilih disimpan di konfigurasi GACOR; password tidak disimpan, jadi simpan password saat diminta.
+Saat instalasi, GACOR meminta nama database awal, username, dan password. Kamu dapat memasang beberapa engine database (misalnya MySQL dan PostgreSQL); tiap database yang dikonfigurasi menyimpan pengaturannya sendiri di `gacor.json` pada bagian `databases`, dan `active_database` menentukan database yang dipakai `gacor run`. Server database hanya bind ke `127.0.0.1`. Password tidak disimpan, tetapi GACOR mencatat apakah server dikonfigurasi dengan password; command database tidak meminta password administrator jika password tidak dipasang. Simpan password saat diminta karena tidak dapat dipulihkan nanti.
 
 Perintah `show` otomatis menjalankan server jika belum aktif. Tanpa nama, perintah ini membuka menu untuk melihat daftar, membuat, atau menghapus database. Dengan nama, perintah ini membuat database tersebut menggunakan user GACOR yang dikonfigurasi.
 
 Pengelolaan database melalui menu interaktif memerlukan password administrator database. Penghentian MySQL atau MariaDB juga dapat meminta password tersebut; PostgreSQL tidak memerlukannya untuk berhenti.
 
 GACOR menolak inisialisasi atau menjalankan database jika port yang dikonfigurasi sedang digunakan, alih-alih terhubung ke server lain pada port itu. Nama database dan user awal maksimal 63 karakter ASCII, harus diawali huruf atau underscore, serta hanya boleh berisi huruf, angka, dan underscore.
+
+`gacor database remove` menampilkan pilihan engine jika ada beberapa database terkonfigurasi, menghentikannya jika engine aktif sedang berjalan, menghapus binary, data, dan konfigurasi yang dibuat, lalu memperbarui `gacor.json`.
+
+### Cache
+
+```bash
+gacor cache use      # pilih, unduh jika perlu, dan aktifkan versi Redis
+gacor cache start    # jalankan Redis
+gacor cache status   # lihat status Redis
+gacor cache stop     # hentikan Redis
+gacor cache remove   # hapus cache Redis yang terpasang
+```
+
+`gacor cache remove` menghentikan Redis jika sedang berjalan, menghapus file instalasi Redis, dan membersihkan field cache di `gacor.json`.
 
 ### Project Laravel
 
@@ -192,10 +211,23 @@ Menu project menawarkan `add` jika belum ada folder discovery, dan `change` sete
 ### Menjalankan Environment
 
 ```bash
-gacor run       # jalankan database terpilih (jika ada), PHP, dan Nginx
-gacor status    # lihat status service
-gacor stop      # hentikan PHP, Nginx, dan database terpilih
+gacor run          # jalankan service sesuai profile aktif
+gacor profile      # pilih profile run secara interaktif
+gacor profile show # tampilkan profile aktif
+gacor profile use 3 # atur profile 1, 2, atau 3 langsung
+gacor status       # lihat status service
+gacor stop         # hentikan PHP, Nginx, dan database terpilih
 ```
+
+Profile run:
+
+| Profile | Service yang dijalankan `gacor run` |
+|---:|---|
+| 1 | PHP dan Nginx |
+| 2 | PHP, Nginx, dan database |
+| 3 | PHP, Nginx, database, dan cache Redis |
+
+Profile yang dikonfigurasi disimpan di `gacor.json`. Jika belum diatur, GACOR memakai profile 2 saat database terkonfigurasi dan profile 3 saat Redis terkonfigurasi; selain itu memakai profile 1. Saat pertama kali memasang database atau cache Redis, GACOR menanyakan apakah ingin mengganti default profile menjadi 2 atau 3.
 
 `gacor run` membuat konfigurasi virtual host untuk project yang ditemukan, menggunakan domain `<nama-folder-project>.test`, dan menyajikan folder `public` setiap project.
 
@@ -217,7 +249,7 @@ gacor secure    # siapkan sertifikat HTTPS untuk project yang ditemukan
 gacor config    # tampilkan ringkasan konfigurasi
 ```
 
-File konfigurasi secara default berada di `%USERPROFILE%\.gacor\gacor.json`, atau di folder yang ditentukan melalui environment variable `GACOR_HOME`. File ini menyimpan versi terpilih, pengaturan database, folder induk project, dan default PHP. Default untuk instalasi PHP baru adalah empat worker FastCGI, batas upload 100M, batas memory 256M, dan timezone `Asia/Jakarta`. GACOR membuat `php.ini` dari template development PHP dan tidak menimpa `php.ini` yang sudah ada.
+File konfigurasi secara default berada di `%USERPROFILE%\.gacor\gacor.json`, atau di folder yang ditentukan melalui environment variable `GACOR_HOME`. File ini menyimpan versi terpilih, profile run, pengaturan database/cache, folder induk project, dan default PHP. Default untuk instalasi PHP baru adalah empat worker FastCGI, batas upload 100M, batas memory 256M, dan timezone `Asia/Jakarta`. GACOR membuat `php.ini` dari template development PHP dan tidak menimpa `php.ini` yang sudah ada.
 
 Password database memang tidak disimpan. Cadangkan `gacor.json`, folder `data`, dan sertifikat yang diperlukan sebelum memindahkan atau menghapus `GACOR_HOME`.
 

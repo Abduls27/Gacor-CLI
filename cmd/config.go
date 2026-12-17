@@ -18,6 +18,7 @@ var configCmd = &cobra.Command{
 
 		fmt.Printf("php_version   : %s\n", cfg.PHPVersion)
 		fmt.Printf("nginx_version : %s\n", cfg.NginxVersion)
+		fmt.Printf("profile       : %d (%s)\n", cfg.EffectiveProfile(), config.ProfileLabel(cfg.EffectiveProfile()))
 		fmt.Printf("php_workers   : %d\n", cfg.PHPWorkers)
 		fmt.Printf("project_folders:\n")
 		for _, f := range cfg.ProjectFolders {

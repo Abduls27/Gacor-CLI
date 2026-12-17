@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"gacor/internal/config"
 	"gacor/internal/php"
@@ -8,6 +9,7 @@ import (
 	"gacor/internal/ui"
 	"path/filepath"
 	"regexp"
+	"sort"
 
 	"github.com/spf13/cobra"
 )
@@ -38,32 +40,6 @@ func startPHPService(cfg *config.Config) error {
 		return fmt.Errorf("failed to start PHP %s: %w", cfg.PHPVersion, err)
 	}
 	return nil
-}
-
-var phpListCmd = &cobra.Command{
-	Use:   "list",
-	Short: "List available PHP versions (from windows.php.net)",
-	RunE: func(cmd *cobra.Command, args []string) error {
-		ui.Info("Fetching PHP versions from windows.php.net...")
-		versions, err := php.FetchAvailableVersions()
-		if err != nil {
-			ui.Error(err.Error())
-			return nil
-		}
-		cfg, _ := config.Load()
-		for _, v := range php.SortedVersions(versions) {
-			installed := ""
-			active := ""
-			if php.IsInstalled(v) {
-				installed = " [installed]"
-			}
-			if cfg.PHPVersion == v {
-				active = " ◀ active"
-			}
-			fmt.Printf("  %s%s%s\n", v, installed, active)
-		}
-		return nil
-	},
 }
 
 var phpUseCmd = &cobra.Command{
@@ -394,9 +370,9 @@ var phpCheckCmd = &cobra.Command{
 	},
 }
 
-var phpUpdateCmd = &cobra.Command{
-	Use:   "update",
-	Short: "Update one installed PHP major.minor release to its latest version",
+var phpRemoveCmd = &cobra.Command{
+	Use:   "remove",
+	Short: "Remove an installed PHP version",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		installed, err := php.InstalledVersions()
 		if err != nil {
@@ -406,78 +382,73 @@ var phpUpdateCmd = &cobra.Command{
 			ui.Warn("No PHP versions are installed")
 			return nil
 		}
-
-		ui.Info("Checking for updates...")
-		versions, err := php.FetchAvailableVersions()
-		if err != nil {
-			return err
-		}
-
-		type candidate struct{ current, latest string }
-		var updates []candidate
-
-		for _, cur := range installed {
-			mm := php.MajorMinor(cur)
-			latest, ok := php.LatestFor(versions, mm)
-			if ok && latest != cur {
-				updates = append(updates, candidate{cur, latest})
-			}
-		}
-
-		if len(updates) == 0 {
-			ui.Success("All PHP versions are up to date")
-			return nil
-		}
-
-		// Select which version to update if more than one is available.
-		target := updates[0]
-		if len(updates) > 1 {
-			labels := make([]string, len(updates))
-			for i, u := range updates {
-				labels[i] = fmt.Sprintf("%s → %s", u.current, u.latest)
-			}
-			idx, err := ui.SelectIndexed("Select a version to update:", labels)
-			if err != nil {
-				return err
-			}
-			if idx < 0 {
-				ui.Warn("Cancelled")
-				return nil
-			}
-			target = updates[idx]
-		}
+		sort.Sort(sort.Reverse(sort.StringSlice(installed)))
 
 		cfg, err := config.Load()
 		if err != nil {
 			return err
 		}
+		labels := make([]string, len(installed))
+		for i, version := range installed {
+			labels[i] = version
+			if cfg.PHPVersion == version || cfg.PHPFullVersion == version {
+				labels[i] += " ◀ active"
+			}
+		}
 
-		err = ui.RunWithProgress(func(onEvent func(ui.ProgressEvent)) error {
-			return php.DownloadFromURL(target.latest, versions[target.latest], cfg, func(stage, label string, done, total int64) {
-				onEvent(ui.ProgressEvent{Stage: stage, Label: label, Done: done, Total: total})
-			})
-		})
+		idx, err := ui.SelectIndexed("Select a PHP version to remove:", labels)
 		if err != nil {
 			return err
 		}
+		if idx < 0 {
+			ui.Warn("Cancelled")
+			return nil
+		}
+		version := installed[idx]
+		active := cfg.PHPVersion == version || cfg.PHPFullVersion == version
 
-		// Activate the new version if the old version was active.
-		if cfg.PHPVersion == target.current {
-			cfg.PHPVersion = target.latest
-			cfg.PHPFullVersion = target.latest
-			if err := php.SetActive(target.latest); err != nil {
-				return fmt.Errorf("failed to activate PHP %s: %w", target.latest, err)
+		confirmed, err := ui.Confirm(fmt.Sprintf("Remove PHP %s? This will delete its installation files.", version))
+		if err != nil {
+			if errors.Is(err, ui.ErrPromptCancelled) {
+				ui.Warn("Cancelled")
+				return nil
 			}
+			return err
+		}
+		if !confirmed {
+			ui.Warn("Cancelled")
+			return nil
+		}
+
+		if active {
+			if running, _ := process.IsRunning("php"); running {
+				if err := process.Stop("php"); err != nil {
+					return fmt.Errorf("failed to stop PHP before removing it: %w", err)
+				}
+			}
+			if err := php.ClearActive(); err != nil {
+				return fmt.Errorf("failed to clear the active PHP link: %w", err)
+			}
+		}
+		if err := php.RemoveVersion(version); err != nil {
+			return err
+		}
+		if active {
+			cfg.PHPVersion = ""
+			cfg.PHPFullVersion = ""
 			if err := cfg.Save(); err != nil {
 				return err
 			}
 		}
 
-		ui.Success(fmt.Sprintf("PHP %s installed", target.latest))
+		ui.Success(fmt.Sprintf("PHP %s removed", version))
+		if active {
+			ui.Info("Active PHP was cleared; run: gacor php use")
+		}
 		return nil
 	},
 }
 
 func init() {
-	phpCmd.AddCommand(phpListCmd, phpUseCmd, phpInstallCmd, phpCheckCmd, phpUpdateCmd, phpUsePrereleaseCmd)
+	phpCmd.AddCommand(phpCheckCmd, phpInstallCmd, phpRemoveCmd, phpUseCmd, phpUsePrereleaseCmd)
 }

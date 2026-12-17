@@ -7,22 +7,25 @@ import (
 )
 
 type Config struct {
-	PHPVersion      string   `json:"php_version"`
-	PHPFullVersion  string   `json:"php_full_version"`
-	NginxVersion    string   `json:"nginx_version"`
-	DatabaseEngine  string   `json:"database_engine"`
-	DatabaseVersion string   `json:"database_version"`
-	DatabaseName    string   `json:"database_name"`
-	DatabaseUser    string   `json:"database_user"`
-	DatabasePort    int      `json:"database_port"`
-	ProjectFolders  []string `json:"project_folders"`
-	PHPWorkers      int      `json:"php_workers"`
-	PHPUploadMax    string   `json:"php_upload_max"`
-	PHPMemoryLimit  string   `json:"php_memory_limit"`
-	PHPTimezone     string   `json:"php_timezone"`
-	CacheEngine     string   `json:"cache_engine"`
-	CacheVersion    string   `json:"cache_version"`
-	CachePort       int      `json:"cache_port"`
+	PHPVersion      string                    `json:"php_version"`
+	PHPFullVersion  string                    `json:"php_full_version"`
+	NginxVersion    string                    `json:"nginx_version"`
+	DatabaseEngine  string                    `json:"database_engine,omitempty"`
+	DatabaseVersion string                    `json:"database_version,omitempty"`
+	DatabaseName    string                    `json:"database_name,omitempty"`
+	DatabaseUser    string                    `json:"database_user,omitempty"`
+	DatabasePort    int                       `json:"database_port,omitempty"`
+	Databases       map[string]DatabaseConfig `json:"databases,omitempty"`
+	ActiveDatabase  string                    `json:"active_database,omitempty"`
+	ProjectFolders  []string                  `json:"project_folders"`
+	PHPWorkers      int                       `json:"php_workers"`
+	PHPUploadMax    string                    `json:"php_upload_max"`
+	PHPMemoryLimit  string                    `json:"php_memory_limit"`
+	PHPTimezone     string                    `json:"php_timezone"`
+	CacheEngine     string                    `json:"cache_engine"`
+	CacheVersion    string                    `json:"cache_version"`
+	CachePort       int                       `json:"cache_port"`
+	Profile         int                       `json:"profile,omitempty"`
 }
 
 func BaseDir() string {
@@ -83,7 +86,11 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 	err = json.Unmarshal(data, cfg)
-	return cfg, err
+	if err != nil {
+		return nil, err
+	}
+	cfg.migrateLegacyDatabase()
+	return cfg, nil
 }
 
 func EnsureDirs() error {

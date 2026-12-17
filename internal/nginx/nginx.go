@@ -4,6 +4,7 @@ import (
 	"gacor/internal/config"
 	"os"
 	"path/filepath"
+	"regexp"
 )
 
 func IsInstalled(version string) bool {
@@ -18,6 +19,29 @@ func ExePath(version string) string {
 
 func ConfPath(version string) string {
 	return filepath.Join(config.NginxDir(), "nginx-"+version, "conf", "nginx.conf")
+}
+
+// InstalledVersions returns all Nginx versions found in the bin directory.
+func InstalledVersions() ([]string, error) {
+	entries, err := os.ReadDir(config.NginxDir())
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	re := regexp.MustCompile(`^nginx-(\d+\.\d+\.\d+)$`)
+	var out []string
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		match := re.FindStringSubmatch(entry.Name())
+		if len(match) == 2 {
+			out = append(out, match[1])
+		}
+	}
+	return out, nil
 }
 
 // RemoveVersion removes the installation directory for the specified Nginx version.

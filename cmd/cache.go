@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"gacor/internal/cache"
 	"gacor/internal/config"
@@ -39,6 +40,8 @@ var cacheUseCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
+		firstCache := cfg.CacheVersion == ""
+		previousProfile := cfg.EffectiveProfile()
 
 		labels := make([]string, len(releases))
 		for i, r := range releases {
@@ -80,6 +83,11 @@ var cacheUseCmd = &cobra.Command{
 		}
 		if err := cfg.Save(); err != nil {
 			return err
+		}
+		if firstCache && previousProfile < config.ProfileDatabaseCache {
+			if err := promptProfileChange(cfg, previousProfile, config.ProfileDatabaseCache); err != nil {
+				return err
+			}
 		}
 
 		if running, _ := cache.IsRunning(); running {
@@ -134,6 +142,53 @@ var cacheStopCmd = &cobra.Command{
 	},
 }
 
+var cacheRemoveCmd = &cobra.Command{
+	Use:   "remove",
+	Short: "Remove the installed Redis cache",
+	RunE: func(cmd *cobra.Command, args []string) error {
+		cfg, err := config.Load()
+		if err != nil {
+			return err
+		}
+		if cfg.CacheVersion == "" {
+			ui.Warn("No Redis cache is configured")
+			return nil
+		}
+		version := cfg.CacheVersion
+
+		confirmed, err := ui.Confirm(fmt.Sprintf("Remove Redis %s? This will delete its installation files.", version))
+		if err != nil {
+			if errors.Is(err, ui.ErrPromptCancelled) {
+				ui.Warn("Cancelled")
+				return nil
+			}
+			return err
+		}
+		if !confirmed {
+			ui.Warn("Cancelled")
+			return nil
+		}
+
+		if running, _ := cache.IsRunning(); running {
+			if err := cache.Stop(); err != nil {
+				return fmt.Errorf("failed to stop Redis before removing it: %w", err)
+			}
+		}
+		if err := cache.RemoveAll(); err != nil {
+			return err
+		}
+		cfg.CacheVersion = ""
+		cfg.CacheEngine = ""
+		cfg.CachePort = 0
+		if err := cfg.Save(); err != nil {
+			return err
+		}
+
+		ui.Success(fmt.Sprintf("Redis %s removed", version))
+		return nil
+	},
+}
+
 var cacheStatusCmd = &cobra.Command{
 	Use:   "status",
 	Short: "Show Redis status",
@@ -153,5 +208,5 @@ var cacheStatusCmd = &cobra.Command{
 }
 
 func init() {
-	cacheCmd.AddCommand(cacheUseCmd, cacheStartCmd, cacheStopCmd, cacheStatusCmd)
+	cacheCmd.AddCommand(cacheStatusCmd, cacheStopCmd, cacheUseCmd, cacheStartCmd, cacheRemoveCmd)
 }

@@ -258,6 +258,28 @@ func markInstalled(instance Instance) error {
 	return os.WriteFile(path, []byte(instance.Version), 0644)
 }
 
+// RemoveInstance removes the database binaries, data directory, and generated
+// server configuration for the engine installation. GACOR keeps one configured
+// version per engine, so the whole engine directory is removed.
+func RemoveInstance(instance Instance) error {
+	engine := string(instance.Engine)
+	for _, dir := range []string{
+		filepath.Join(config.BinDir(), "database", engine),
+		filepath.Join(config.BaseDir(), "data", "database", engine),
+		filepath.Join(config.BaseDir(), "database", engine),
+	} {
+		if err := os.RemoveAll(dir); err != nil {
+			return fmt.Errorf("failed to remove %s: %w", dir, err)
+		}
+	}
+	// Best-effort cleanup of now-empty parent directories.
+	_ = os.Remove(filepath.Join(config.BinDir(), "database"))
+	_ = os.Remove(filepath.Join(config.BaseDir(), "data", "database"))
+	_ = os.Remove(filepath.Join(config.BaseDir(), "data"))
+	_ = os.Remove(filepath.Join(config.BaseDir(), "database"))
+	return nil
+}
+
 func parseDatabaseList(output string, port int) ([]DatabaseInfo, error) {
 	var databases []DatabaseInfo
 	for _, line := range strings.Split(strings.TrimSpace(output), "\n") {

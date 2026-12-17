@@ -1,11 +1,13 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"gacor/internal/config"
 	"gacor/internal/nginx"
 	"gacor/internal/process"
 	"gacor/internal/ui"
+	"sort"
 
 	"github.com/spf13/cobra"
 )
@@ -13,32 +15,6 @@ import (
 var nginxCmd = &cobra.Command{
 	Use:   "nginx",
 	Short: "Manage Nginx versions",
-}
-
-var nginxListCmd = &cobra.Command{
-	Use:   "list",
-	Short: "List available Nginx versions (from nginx.org)",
-	RunE: func(cmd *cobra.Command, args []string) error {
-		ui.Info("Fetching Nginx versions from nginx.org...")
-		versions, err := nginx.FetchAvailableVersions()
-		if err != nil {
-			ui.Error(err.Error())
-			return nil
-		}
-		cfg, _ := config.Load()
-		for _, v := range nginx.SortedVersions(versions) {
-			installed := ""
-			active := ""
-			if nginx.IsInstalled(v) {
-				installed = " [installed]"
-			}
-			if cfg.NginxVersion == v {
-				active = " ◀ active"
-			}
-			fmt.Printf("  %s%s%s\n", v, installed, active)
-		}
-		return nil
-	},
 }
 
 var nginxUseCmd = &cobra.Command{
@@ -231,6 +207,81 @@ var nginxCheckCmd = &cobra.Command{
 	},
 }
 
+var nginxRemoveCmd = &cobra.Command{
+	Use:   "remove",
+	Short: "Remove an installed Nginx version",
+	RunE: func(cmd *cobra.Command, args []string) error {
+		installed, err := nginx.InstalledVersions()
+		if err != nil {
+			return err
+		}
+		if len(installed) == 0 {
+			ui.Warn("No Nginx versions are installed")
+			return nil
+		}
+		sort.Sort(sort.Reverse(sort.StringSlice(installed)))
+
+		cfg, err := config.Load()
+		if err != nil {
+			return err
+		}
+		labels := make([]string, len(installed))
+		for i, version := range installed {
+			labels[i] = version
+			if cfg.NginxVersion == version {
+				labels[i] += " ◀ active"
+			}
+		}
+
+		idx, err := ui.SelectIndexed("Select an Nginx version to remove:", labels)
+		if err != nil {
+			return err
+		}
+		if idx < 0 {
+			ui.Warn("Cancelled")
+			return nil
+		}
+		version := installed[idx]
+		active := cfg.NginxVersion == version
+
+		confirmed, err := ui.Confirm(fmt.Sprintf("Remove Nginx %s? This will delete its installation files.", version))
+		if err != nil {
+			if errors.Is(err, ui.ErrPromptCancelled) {
+				ui.Warn("Cancelled")
+				return nil
+			}
+			return err
+		}
+		if !confirmed {
+			ui.Warn("Cancelled")
+			return nil
+		}
+
+		if active {
+			if running, _ := process.IsRunning("nginx"); running {
+				if err := process.Stop("nginx"); err != nil {
+					return fmt.Errorf("failed to stop Nginx before removing it: %w", err)
+				}
+			}
+		}
+		if err := nginx.RemoveVersion(version); err != nil {
+			return err
+		}
+		if active {
+			cfg.NginxVersion = ""
+			if err := cfg.Save(); err != nil {
+				return err
+			}
+		}
+
+		ui.Success(fmt.Sprintf("Nginx %s removed", version))
+		if active {
+			ui.Info("Active Nginx version was cleared; run: gacor nginx use")
+		}
+		return nil
+	},
+}
+
 func init() {
-	nginxCmd.AddCommand(nginxListCmd, nginxUseCmd, nginxInstallCmd, nginxCheckCmd)
+	nginxCmd.AddCommand(nginxCheckCmd, nginxInstallCmd, nginxRemoveCmd, nginxUseCmd)
 }

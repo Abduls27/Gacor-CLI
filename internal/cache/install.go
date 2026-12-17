@@ -36,6 +36,23 @@ func IsInstalled(version string) bool {
 	return err == nil
 }
 
+// RemoveVersion removes the Redis installation directory for the given version.
+func RemoveVersion(version string) error {
+	dir := InstallDir(version)
+	if err := os.RemoveAll(dir); err != nil {
+		return err
+	}
+	if err := os.Remove(dir + ".zip"); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return nil
+}
+
+// RemoveAll removes all installed Redis versions and cached archives.
+func RemoveAll() error {
+	return os.RemoveAll(filepath.Join(config.CacheDir(), "redis"))
+}
+
 // Install mendownload dan mengekstrak release. Kalau sudah terpasang, langsung return.
 func Install(ctx context.Context, rel Release, onProgress func(stage, label string, done, total int64)) error {
 	if IsInstalled(rel.Version) {

@@ -36,7 +36,7 @@ For Laravel/PHP projects that require HTTPS, run `gacor secure` after adding the
 
 ## How It Works
 
-GACOR downloads and manages PHP, Nginx, and an optional selected database server; it does not install Laravel or manage project dependencies. PHP and Nginx versions must be selected before `gacor run`. A database is optional, and GACOR manages one selected database engine/version at a time; that server can contain multiple databases.
+GACOR downloads and manages PHP, Nginx, and optional selected database servers; it does not install Laravel or manage project dependencies. PHP and Nginx versions must be selected before `gacor run`. You can install multiple database engines/versions (for example MySQL and PostgreSQL) and switch the active one with `gacor database use`; only the active database is used by `gacor run`, and each database server can contain multiple databases. `gacor run` follows the active profile (1: PHP + Nginx, 2: PHP + Nginx + database, 3: PHP + Nginx + database + Redis cache). The default profile is 1, or 2/3 when a database/cache is present in `gacor.json`; installing a database or cache for the first time prompts whether to switch the default profile.
 
 Add a **parent directory** containing your Laravel projects with `gacor project add`. Discovery checks only the parent directory's immediate child folders and identifies a project by its `artisan` file; it does not search recursively or detect a Laravel project placed directly in the parent directory. Each detected project is served from its `public` folder at `<folder-name>.test`.
 
@@ -129,18 +129,19 @@ GACOR CLI is designed for developers who prefer managing their PHP development e
 ### PHP
 
 ```bash
-gacor php list             # list available stable PHP versions
 gacor php install          # select a stable version to download
 gacor php install 8.3.12   # download a specific stable version
 gacor php use              # select and activate a PHP version
 gacor php use-pre          # download and activate a PHP pre-release
 gacor php check            # check installed versions and interactively update one version
-gacor php update           # update one installed major.minor line to its latest version
+gacor php remove           # select an installed PHP version and remove it
 ```
+
+`gacor php remove` deletes the selected version's installation files. Removing the active version stops PHP, clears the `current` link and the active PHP fields in `gacor.json`; select a replacement with `gacor php use` afterwards.
 
 `gacor php use-pre` displays available pre-release builds from PHP QA (such as RC, dev, alpha, or beta), then downloads and activates the selected version.
 
-Each command updates at most one installed major.minor line per invocation. `check` removes the superseded version after a successful update; `update` keeps it installed. Updating the active PHP version with `check` requires PHP to be stopped first.
+`check` updates at most one installed major.minor line per invocation and removes the superseded version after a successful update. Updating the active PHP version with `check` requires PHP to be stopped first.
 
 These builds are experimental and may be unstable.
 
@@ -149,33 +150,51 @@ The `install` command only downloads stable releases. Use `use-pre` to install a
 ### Nginx
 
 ```bash
-gacor nginx list           # list available versions
 gacor nginx install        # select a version to download
 gacor nginx install 1.26.3 # download a specific version
 gacor nginx use             # select, download if needed, and activate an Nginx version
 gacor nginx check           # check for and update to the latest version
+gacor nginx remove          # select an installed Nginx version and remove it
 ```
+
+`gacor nginx remove` deletes the selected version's installation directory. Removing the active version stops Nginx if necessary and clears `nginx_version` in `gacor.json`.
 
 ### Database
 
 ```bash
 gacor database install      # select an engine and version, then initialize the server
-gacor database start        # start the selected database server
-gacor database status       # display server status, host, port, and initial database
-gacor database stop         # stop the selected database server
+gacor database use          # choose which installed database is active for gacor run
+gacor database start        # start the active database server
+gacor database status       # display active server status, host, port, and initial database
+gacor database stop         # stop the active database server
 gacor database show         # open a menu to view, create, or delete databases
 gacor database show toko    # create a database named "toko"
+gacor database remove       # remove an installed database engine and its data
 ```
 
 The `gacor db` alias can also be used instead of `gacor database`.
 
-During installation, GACOR asks for an initial database name, username, and password. Database servers bind only to `127.0.0.1`. The selected engine, version, database name, username, and port are stored in the GACOR configuration; passwords are not stored, so save them when prompted.
+During installation, GACOR asks for an initial database name, username, and password. You can install multiple database engines (for example MySQL and PostgreSQL); each configured database keeps its own settings in `gacor.json` under `databases`, and `active_database` determines which one `gacor run` uses. Database servers bind only to `127.0.0.1`. Passwords are not stored, but GACOR records whether the server was configured with a password; database commands skip the administrator password prompt when no password was set. Save the password when prompted because it cannot be recovered later.
 
 The `show` command automatically starts the database server if it is not already running. Without a name, it opens a menu to list, create, or delete databases. With a name, it creates that database using the configured GACOR user.
 
 Database management through the interactive menu requires the database administrator password. Stopping MySQL or MariaDB may also prompt for it; PostgreSQL shutdown does not require that password.
 
 GACOR refuses to initialize or start a database if its configured port is already in use, rather than connecting to another server on that port. The initial database and user names must be at most 63 ASCII characters, begin with a letter or underscore, and contain only letters, digits, or underscores.
+
+`gacor database remove` selects the engine to remove when multiple databases are configured, stops it if it is the active running database, deletes its binaries, data, and generated configuration, and updates `gacor.json`.
+
+### Cache
+
+```bash
+gacor cache use      # select, download if needed, and activate a Redis version
+gacor cache start    # start Redis
+gacor cache status   # show Redis status
+gacor cache stop     # stop Redis
+gacor cache remove   # remove the installed Redis cache
+```
+
+`gacor cache remove` stops Redis if it is running, deletes the installed Redis files, and clears the cache fields in `gacor.json`.
 
 ### Laravel Projects
 
@@ -193,10 +212,23 @@ The project menu offers `add` if no discovery directory has been configured, and
 ### Running the Environment
 
 ```bash
-gacor run       # start the selected database (if any), PHP, and Nginx
-gacor status    # display service status
-gacor stop      # stop PHP, Nginx, and the selected database
+gacor run          # start services selected by the active profile
+gacor profile      # choose a run profile interactively
+gacor profile show # display the active profile
+gacor profile use 3 # set profile 1, 2, or 3 directly
+gacor status       # display service status
+gacor stop         # stop PHP, Nginx, and the selected database
 ```
+
+Run profiles:
+
+| Profile | Services started by `gacor run` |
+|---:|---|
+| 1 | PHP and Nginx |
+| 2 | PHP, Nginx, and database |
+| 3 | PHP, Nginx, database, and Redis cache |
+
+The configured profile is stored in `gacor.json`. If it is not set, GACOR infers profile 2 when a database is configured and profile 3 when Redis is configured; otherwise it uses profile 1. When a database or Redis cache is installed for the first time, GACOR asks whether to change the default profile to 2 or 3.
 
 `gacor run` generates virtual host configurations for detected projects using the `<project-folder-name>.test` domain and serves each project's `public` directory.
 
@@ -218,7 +250,7 @@ gacor secure    # set up HTTPS certificates for detected projects
 gacor config    # display the configuration summary
 ```
 
-The configuration file is located at `%USERPROFILE%\.gacor\gacor.json` by default, or inside the directory specified by `GACOR_HOME`. It stores selected versions, database settings, project parent folders, and PHP defaults. Defaults for new PHP installations are four FastCGI workers, a 100M upload limit, a 256M memory limit, and the `Asia/Jakarta` timezone. GACOR creates `php.ini` from PHP's development template; it does not overwrite an existing `php.ini`.
+The configuration file is located at `%USERPROFILE%\.gacor\gacor.json` by default, or inside the directory specified by `GACOR_HOME`. It stores selected versions, the run profile, database/cache settings, project parent folders, and PHP defaults. Defaults for new PHP installations are four FastCGI workers, a 100M upload limit, a 256M memory limit, and the `Asia/Jakarta` timezone. GACOR creates `php.ini` from PHP's development template; it does not overwrite an existing `php.ini`.
 
 Database passwords are intentionally not saved. Back up `gacor.json`, the `data` directory, and any certificates you need before moving or removing `GACOR_HOME`.
 

@@ -160,7 +160,7 @@ func InstalledVersions() ([]string, error) {
 		}
 		return nil, err
 	}
-	re := regexp.MustCompile(`^php-(\d+\.\d+\.\d+)$`)
+	re := regexp.MustCompile(`^php-(\d+\.\d+\.\d+[A-Za-z0-9.-]*)$`)
 	var out []string
 	for _, e := range entries {
 		if !e.IsDir() {

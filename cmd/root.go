@@ -32,9 +32,8 @@ var rootCmd = &cobra.Command{
 	},
 }
 
-
-
 func init() {
+	cobra.EnableCommandSorting = false
 	rootCmd.CompletionOptions.DisableDefaultCmd = true
 }
 
@@ -46,16 +45,17 @@ func Execute() {
 
 func init() {
 	rootCmd.AddCommand(
-		runCmd,
-		databaseCmd,
-		stopCmd,
-		statusCmd,
-		phpCmd,
-		nginxCmd,
-		projectCmd,
-		secureCmd,
-		configCmd,
-		hostsSyncCmd,
 		cacheCmd,
+		configCmd,
+		databaseCmd,
+		nginxCmd,
+		phpCmd,
+		profileCmd,
+		projectCmd,
+		runCmd,
+		secureCmd,
+		statusCmd,
+		stopCmd,
+		hostsSyncCmd,
 	)
 }

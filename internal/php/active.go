@@ -27,3 +27,12 @@ func SetActive(version string) error {
 	cmd.Stderr = nil
 	return cmd.Run()
 }
+
+// ClearActive removes the "current" junction without recreating it.
+func ClearActive() error {
+	err := os.Remove(ActiveDir())
+	if os.IsNotExist(err) {
+		return nil
+	}
+	return err
+}

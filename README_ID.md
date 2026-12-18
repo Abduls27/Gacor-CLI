@@ -102,6 +102,69 @@ GACOR mengunduh dan mengelola PHP, Nginx, serta server database opsional yang di
 
 Default profile adalah 1, atau 2/3 jika database/cache sudah ada di `gacor.json`. Saat pertama kali memasang database atau cache, GACOR menanyakan apakah ingin mengganti default profile.
 
+---
+
+## 🌐 Akses dari Device Lain (HOST)
+
+Jalankan project Laravel per-project pakai `php artisan serve` — gak perlu nyentuh `gacor run`.
+
+### 1️⃣ Cari IP lokal kamu
+
+```cmd
+ipconfig | findstr /i "IPv4"
+```
+
+### 2️⃣ Jalankan Laravel
+
+```bash
+php artisan serve --host=0.0.0.0 --port=8000
+```
+
+Buka dari device lain: `http://<IP-kamu>:8000`
+
+> 🔥 Pastikan Windows Firewall izinin inbound TCP port tersebut (profil **Private**)
+
+### 3️⃣ (Opsional) Vite dev server
+
+Kalau project pakai Vite, tambahin ini di `vite.config.js`:
+
+```js
+server: {
+  host: '0.0.0.0',
+  port: 5173,
+  strictPort: true,
+  origin: 'http://<IP-kamu>:5173',
+  hmr: { host: '<IP-kamu>' },
+  cors: true,
+}
+```
+
+Lalu jalankan seperti biasa:
+
+```bash
+npm run dev
+```
+
+---
+
+### ⚠️ Troubleshooting cepat
+
+| Masalah | Solusi |
+|---|---|
+| HMR gak connect | `hmr.host` harus IP LAN, bukan `localhost` |
+| Asset gagal load | Cek `public/hot` → harus isi IP LAN, bukan `localhost` |
+| CORS error | Pastikan `cors: true` di config Vite |
+| Gak mau ribet HMR | `npm run build` → asset dilayani langsung dari `artisan serve`, port 5173 gak perlu dibuka |
+
+> [!NOTE]
+> 💡 **Tips:** IP sering ganti? Pakai env variable, jangan hardcode:
+>
+> ```js
+> origin: 'http://' + process.env.LAN_IP + ':5173'
+> ```
+
+---
+
 ### 📁 Pendeteksian Project Laravel
 
 Tambahkan **folder induk** yang berisi project Laravel dengan `gacor project add`.

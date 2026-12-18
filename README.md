@@ -135,6 +135,67 @@ These ports must be available for the selected services.
 
 ---
 
+## 🌐 Access from Another Device (HOST)
+
+Run your Laravel project per-project using `php artisan serve` — no need to touch `gacor run`.
+
+### 1️⃣ Find your local IP
+
+```cmd
+ipconfig | findstr /i "IPv4"
+```
+
+### 2️⃣ Run Laravel
+
+```bash
+php artisan serve --host=0.0.0.0 --port=8000
+```
+
+Open from another device: `http://<your-IP>:8000`
+
+> 🔥 Make sure Windows Firewall allows inbound TCP on that port (**Private** profile)
+
+### 3️⃣ (Optional) Vite dev server
+
+If your project uses Vite, add this to `vite.config.js`:
+
+```js
+server: {
+  host: '0.0.0.0',
+  port: 5173,
+  strictPort: true,
+  origin: 'http://<your-IP>:5173',
+  hmr: { host: '<your-IP>' },
+  cors: true,
+}
+```
+
+Then run as usual:
+
+```bash
+npm run dev
+```
+
+---
+
+### ⚠️ Quick Troubleshooting
+
+| Issue | Fix |
+|---|---|
+| HMR not connecting | `hmr.host` must be your LAN IP, not `localhost` |
+| Assets fail to load | Check `public/hot` → should contain your LAN IP, not `localhost` |
+| CORS error | Make sure `cors: true` is set in the Vite config |
+| Don't want to deal with HMR | Run `npm run build` → assets are served directly via `artisan serve`, no need to open port 5173 |
+
+> [!NOTE]
+> 💡 **Tip:** IP changes often? Use an environment variable instead of hardcoding it:
+>
+> ```js
+> origin: 'http://' + process.env.LAN_IP + ':5173'
+> ```
+
+---
+
 ## 🗂️ Directory Structure
 
 By default, GACOR stores its configuration and runtime files in `%USERPROFILE%\.gacor`. Set the `GACOR_HOME` environment variable to use a different directory.

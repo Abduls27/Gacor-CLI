@@ -44,8 +44,7 @@ Installer akan:
 
 1. Mengunduh `gacor.exe` versi terbaru ke `%USERPROFILE%\.gacor` (atau folder `GACOR_HOME`).
 2. Menambahkan folder tersebut ke User `PATH`.
-3. Menginstal Composer jika ada runtime PHP aktif.
-4. Membuat file uninstaller.
+3. Membuat file uninstaller.
 
 > [!IMPORTANT]
 > Buka **terminal baru** setelah instalasi, lalu jalankan `gacor`.

@@ -44,8 +44,7 @@ The installer:
 
 1. Downloads the latest `gacor.exe` to `%USERPROFILE%\.gacor` (or your `GACOR_HOME` directory).
 2. Adds that directory to your User `PATH`.
-3. Installs Composer when an active PHP runtime is available.
-4. Generates an uninstaller.
+3. Generates an uninstaller.
 
 > [!IMPORTANT]
 > Open a **new terminal** after installation, then run `gacor`.

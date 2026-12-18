@@ -59,6 +59,9 @@ func (m progModel) View() string {
 	var pct float64
 	if m.total > 0 {
 		pct = float64(m.done) / float64(m.total)
+		if pct > 1 {
+			pct = 1
+		}
 	}
 	mb := func(b int64) float64 { return float64(b) / 1024 / 1024 }
 
@@ -73,8 +76,13 @@ func (m progModel) View() string {
 	case "start":
 		body += neon.Render("Starting ") + muted.Render(m.title+"...")
 	default:
-		body += neon.Render("Downloading") + "\n" + m.bar.ViewAs(pct) + "\n" +
-			muted.Render(fmt.Sprintf("%.0f%%  %.1f/%.1f MB", pct*100, mb(m.done), mb(m.total)))
+		if m.total > 0 {
+			body += neon.Render("Downloading") + "\n" + m.bar.ViewAs(pct) + "\n" +
+				muted.Render(fmt.Sprintf("%.0f%%  %.1f/%.1f MB", pct*100, mb(m.done), mb(m.total)))
+		} else {
+			body += neon.Render("Downloading") + "\n" + m.bar.ViewAs(0) + "\n" +
+				muted.Render(fmt.Sprintf("%.1f MB downloaded", mb(m.done)))
+		}
 	}
 
 	hints := bright.Render("esc") + muted.Render(" cancel")

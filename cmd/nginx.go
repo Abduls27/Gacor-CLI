@@ -125,11 +125,31 @@ var nginxInstallCmd = &cobra.Command{
 			return fmt.Errorf("Nginx version %s was not found", version)
 		}
 
-		return ui.RunWithProgress(func(onEvent func(ui.ProgressEvent)) error {
+		cfg, err := config.Load()
+		if err != nil {
+			return err
+		}
+
+		if err := ui.RunWithProgress(func(onEvent func(ui.ProgressEvent)) error {
 			return nginx.DownloadFromURL(version, url, func(stage, label string, done, total int64) {
 				onEvent(ui.ProgressEvent{Stage: stage, Label: label, Done: done, Total: total})
 			})
-		})
+		}); err != nil {
+			return err
+		}
+
+		if cfg.NginxVersion == "" {
+			cfg.NginxVersion = version
+			if err := cfg.Save(); err != nil {
+				return err
+			}
+			ui.Success(fmt.Sprintf("Nginx %s installed and activated", version))
+			return nil
+		}
+
+		ui.Success(fmt.Sprintf("Nginx %s installed", version))
+		ui.Info("Run: gacor nginx use to activate it")
+		return nil
 	},
 }
 

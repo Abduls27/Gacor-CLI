@@ -11,7 +11,14 @@ import (
 var client = &http.Client{Timeout: 10 * time.Minute}
 
 func FileWithProgress(dest, source, label string, onProgress func(label string, done, total int64)) error {
-	resp, err := client.Get(source)
+	req, err := http.NewRequest(http.MethodGet, source, nil)
+	if err != nil {
+		return fmt.Errorf("download request failed: %w", err)
+	}
+	// Ask for the raw file so Go's transport does not transparently decompress
+	// a gzip response (which would drop Content-Length and break progress totals).
+	req.Header.Set("Accept-Encoding", "identity")
+	resp, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("download request failed: %w", err)
 	}

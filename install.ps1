@@ -93,36 +93,9 @@ if ($userPathEntries -notcontains $phpCurrent) {
     [Environment]::SetEnvironmentVariable("PATH", "$userPath;$phpCurrent", "User")
 }
 
-# 5b. Composer
-$composerDir  = "$installDir\bin\composer"
-$composerPath = "$composerDir\composer.phar"
-$composerBat  = "$composerDir\composer.bat"
-
-$existingComposer = Get-Command composer -ErrorAction SilentlyContinue
-if ($existingComposer) {
-    Write-Host "* Composer is already installed, skipping." -ForegroundColor Yellow
-} elseif (Test-Path $composerPath) {
-    Write-Host "* Composer already present in $composerDir, skipping download." -ForegroundColor Yellow
-} else {
-    Write-Host "-> Installing Composer..." -ForegroundColor Cyan
-    New-Item -ItemType Directory -Force -Path $composerDir | Out-Null
-    try {
-        Invoke-WebRequest -Uri "https://getcomposer.org/installer" -OutFile "$composerDir\composer-setup.php"
-    } catch {
-        Write-Host "x Failed to download Composer installer." -ForegroundColor Red
-    }
-
-    $phpForComposer = "$installDir\bin\php\current\php.exe"
-    if (-not (Test-Path $phpForComposer)) {
-        Write-Host "x PHP not found at $phpForComposer - install PHP first (gacor php install), then re-run this installer to finish Composer setup." -ForegroundColor Red
-    } elseif (Test-Path "$composerDir\composer-setup.php") {
-        & $phpForComposer "$composerDir\composer-setup.php" --install-dir="$composerDir" --filename="composer.phar" | Out-Null
-        Remove-Item "$composerDir\composer-setup.php" -Force -ErrorAction SilentlyContinue
-
-        # Wrapper .bat so plain `composer` works without `php composer.phar`
-        Set-Content -Path $composerBat -Value "@echo off`r`n`"$phpForComposer`" `"$composerDir\composer.phar`" %*" -Encoding ASCII
-    }
-}
+# 5b. Composer PATH entry
+# Composer itself is installed by gacor once a PHP runtime is active.
+$composerDir = "$installDir\bin\composer"
 
 $userPath = [Environment]::GetEnvironmentVariable("PATH", "User")
 $userPathEntries = @($userPath -split ";" | Where-Object { $_ })
@@ -141,19 +114,57 @@ if ([string]::IsNullOrWhiteSpace($installDir)) {
 
 Write-Host "Uninstalling gacor..." -ForegroundColor Yellow
 
-Get-Process php-cgi, nginx, gacor -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+# Leave the install directory so it is not locked as the current directory.
+Set-Location -Path $env:TEMP -ErrorAction SilentlyContinue
 
-$phpCurrent  = "$installDir\bin\php\current"
-$composerDir = "$installDir\bin\composer"
+$processNames = @("php-cgi", "php", "nginx", "gacor")
+foreach ($name in $processNames) {
+    Get-Process -Name $name -ErrorAction SilentlyContinue | ForEach-Object {
+        try { $_.Kill() } catch {}
+    }
+}
+
+$deadline = (Get-Date).AddSeconds(5)
+while ((Get-Date) -lt $deadline -and (Get-Process -Name $processNames -ErrorAction SilentlyContinue)) {
+    Start-Sleep -Milliseconds 200
+}
+
+$phpCurrent  = Join-Path $installDir "bin\php\current"
+$composerDir = Join-Path $installDir "bin\composer"
+
+# Remove the PHP junction itself first so recursive deletion cannot get stuck on it.
+# Attempt unconditionally because Test-Path returns false for dangling junctions.
+try { (Get-Item -LiteralPath $phpCurrent -Force -ErrorAction Stop).Attributes = "Directory" } catch {}
+& cmd /c rmdir "$phpCurrent" 2>$null | Out-Null
 
 $userPath = [Environment]::GetEnvironmentVariable("PATH", "User")
 $entries  = @($userPath -split ";" | Where-Object { $_ -and $_ -ne $installDir -and $_ -ne $phpCurrent -and $_ -ne $composerDir })
 [Environment]::SetEnvironmentVariable("PATH", ($entries -join ";"), "User")
 
 Remove-Item -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\gacor" -Recurse -Force -ErrorAction SilentlyContinue
-Remove-Item -Path $installDir -Recurse -Force -ErrorAction SilentlyContinue
 
-Write-Host "gacor has been removed." -ForegroundColor Green
+function Remove-GacorDir([string]$path) {
+    for ($attempt = 0; $attempt -lt 10; $attempt++) {
+        if (-not (Test-Path -LiteralPath $path)) { return $true }
+        try {
+            Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction Stop
+        } catch {
+            Get-ChildItem -LiteralPath $path -Recurse -Force -ErrorAction SilentlyContinue | ForEach-Object {
+                try { $_.Attributes = $_.Attributes -band (-bnot [System.IO.FileAttributes]::ReadOnly) } catch {}
+            }
+            Start-Sleep -Milliseconds 500
+        }
+    }
+    return -not (Test-Path -LiteralPath $path)
+}
+
+if (Remove-GacorDir $installDir) {
+    Write-Host "gacor has been removed." -ForegroundColor Green
+} else {
+    Write-Host "x Some GACOR files could not be removed from $installDir." -ForegroundColor Red
+    Write-Host "  Close programs using GACOR, then delete the folder manually." -ForegroundColor Gray
+    exit 1
+}
 '@
 
 Set-Content -Path $uninstallPath -Value $uninstallScript -Encoding UTF8

@@ -46,6 +46,7 @@ func Execute() {
 func init() {
 	rootCmd.AddCommand(
 		cacheCmd,
+		composerCmd,
 		configCmd,
 		databaseCmd,
 		nginxCmd,

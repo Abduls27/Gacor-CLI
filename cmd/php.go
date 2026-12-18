@@ -106,6 +106,8 @@ var phpUseCmd = &cobra.Command{
 			return err
 		}
 
+		ensureComposerAfterPHP()
+
 		if running, _ := process.IsRunning("php"); running {
 			ui.Info("Restarting PHP with the selected version...")
 			if err := startPHPService(cfg); err != nil {
@@ -181,6 +183,8 @@ var phpUsePrereleaseCmd = &cobra.Command{
 			return fmt.Errorf("failed to activate PHP %s: %w", chosen, err)
 		}
 
+		ensureComposerAfterPHP()
+
 		if running, _ := process.IsRunning("php"); running {
 			ui.Info("Restarting PHP with the selected version...")
 			if err := startPHPService(cfg); err != nil {
@@ -247,11 +251,34 @@ var phpInstallCmd = &cobra.Command{
 			return err
 		}
 
-		return ui.RunWithProgress(func(onEvent func(ui.ProgressEvent)) error {
+		if err := ui.RunWithProgress(func(onEvent func(ui.ProgressEvent)) error {
 			return php.DownloadFromURL(version, url, cfg, func(stage, label string, done, total int64) {
 				onEvent(ui.ProgressEvent{Stage: stage, Label: label, Done: done, Total: total})
 			})
-		})
+		}); err != nil {
+			return err
+		}
+
+		if cfg.PHPVersion == "" {
+			re := regexp.MustCompile(`php-(\d+\.\d+\.\d+)`)
+			if matches := re.FindStringSubmatch(versions[version]); len(matches) >= 2 {
+				cfg.PHPFullVersion = matches[1]
+			}
+			cfg.PHPVersion = version
+			if err := php.SetActive(version); err != nil {
+				return fmt.Errorf("failed to activate PHP %s: %w", version, err)
+			}
+			if err := cfg.Save(); err != nil {
+				return err
+			}
+			ensureComposerAfterPHP()
+			ui.Success(fmt.Sprintf("PHP %s installed and activated", version))
+			return nil
+		}
+
+		ui.Success(fmt.Sprintf("PHP %s installed", version))
+		ui.Info("Run: gacor php use to activate it")
+		return nil
 	},
 }
 
@@ -357,6 +384,7 @@ var phpCheckCmd = &cobra.Command{
 			if err := cfg.Save(); err != nil {
 				return err
 			}
+			ensureComposerAfterPHP()
 		}
 
 		if err := php.RemoveVersion(target.current); err != nil {

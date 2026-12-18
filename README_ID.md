@@ -104,7 +104,7 @@ Default profile adalah 1, atau 2/3 jika database/cache sudah ada di `gacor.json`
 
 ---
 
-## 🌐 Akses dari Device Lain (HOST)
+## 🖥️ Akses dari Device Lain (HOST)
 
 Jalankan project Laravel per-project pakai `php artisan serve` — gak perlu nyentuh `gacor run`.
 

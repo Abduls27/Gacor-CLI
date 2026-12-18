@@ -135,7 +135,7 @@ These ports must be available for the selected services.
 
 ---
 
-## 🌐 Access from Another Device (HOST)
+## 🖥️ Access from Another Device (HOST)
 
 Run your Laravel project per-project using `php artisan serve` — no need to touch `gacor run`.
 
